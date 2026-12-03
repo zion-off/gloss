@@ -589,14 +589,12 @@ final class NotesEditorCoordinator: NSObject, NSTextViewDelegate, NSTextLayoutMa
         // model's old text here ran past the new text's end, and the exception was swallowed by
         // AppKit halfway through the edit, leaving the view and the model out of step.
         guard textView.string == model.text else { return }
-        // A subpage row is one block: its markdown is hidden under the row, so a caret inside it
-        // (an arrow key can land there) would split the link on Return or typing. Snap it to
-        // the nearer end of the line.
+        // A subpage row is one block: a caret inside its hidden markdown goes to an end of the
+        // line (`SubpageRows.caret`), judged from where it was (the model hasn't heard yet).
         let selected = textView.selectedRange
-        if selected.length == 0, let row = model.subpageRow(at: selected.location),
-           selected.location > row.lineRange.lowerBound, selected.location < row.lineRange.upperBound {
-            let nearer = selected.location - row.lineRange.lowerBound < row.lineRange.upperBound - selected.location
-            textView.setSelectedRange(NSRange(location: nearer ? row.lineRange.lowerBound : row.lineRange.upperBound, length: 0))
+        let previous = model.selection.isEmpty ? model.selection.lowerBound : nil
+        if selected.length == 0, let caret = SubpageRows.caret(selected.location, from: previous, in: model.subpageRows) {
+            textView.setSelectedRange(NSRange(location: caret, length: 0))
             return  // the move this makes comes back through here and is reported once
         }
         // While the user types, the model heard the new text already; a bare selection move

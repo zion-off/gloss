@@ -80,6 +80,20 @@ public enum SubpageRows {
         return rows.first { $0.lineRange.overlaps(range) }
     }
 
+    /// Where a caret goes that landed inside a row's hidden markdown (an arrow key, a click on
+    /// the line's edge), or nil if it's fine where it is. A row is one block: a caret inside it
+    /// would split the link on Return or typing, so it goes to an end of the line. Coming from
+    /// one end (← or → by a character), it crosses to the other, the way a caret steps over an
+    /// attachment; snapping to the nearer end sent it straight back, and the caret froze there.
+    /// From anywhere else (↑ or ↓ from another line), the nearer end.
+    public static func caret(_ location: Int, from previous: Int?, in rows: [SubpageRow]) -> Int? {
+        guard let line = rows.first(where: { $0.lineRange.lowerBound < location && location < $0.lineRange.upperBound })?.lineRange
+        else { return nil }
+        if previous == line.lowerBound { return line.upperBound }
+        if previous == line.upperBound { return line.lowerBound }
+        return location - line.lowerBound < line.upperBound - location ? line.lowerBound : line.upperBound
+    }
+
     /// Rows for block lines that point at children of the page being edited. Lines pointing
     /// elsewhere stay ordinary links.
     public static func rows(in document: MarkdownDocument, children: [Page]) -> [SubpageRow] {
