@@ -226,13 +226,16 @@ final class NotesEditorCoordinator: NSObject, NSTextViewDelegate, NSTextLayoutMa
             // touched here on the main thread only.
             nonisolated(unsafe) var appearance: NSAppearance?
             nonisolated(unsafe) var font: NSFont?
+            nonisolated(unsafe) var rowHeight: CGFloat?
             fragment.row = MainActor.assumeIsolated {
                 appearance = textView?.effectiveAppearance
                 font = theme.baseFont(.body)
+                rowHeight = theme.rowHeight
                 return SubpageRows.row(covering: paragraph, in: model.subpageRows)
             }
             fragment.appearance = appearance
             if let font { fragment.font = font }
+            if let rowHeight { fragment.rowHeight = rowHeight }
         }
         return fragment
     }
@@ -519,6 +522,26 @@ final class NotesEditorCoordinator: NSObject, NSTextViewDelegate, NSTextLayoutMa
         }
     }
 
+    /// A subpage row is a block, and a caret at its end sits at its right edge: the line's
+    /// next-to-last (collapsed) character is kerned out to the text's full width, so the line's
+    /// end is laid out there. Not the last one: Core Text drops the kern after a line's last glyph.
+    /// Every row on every restyle (a width change restyles too), set only where it differs,
+    /// since a run restyled above lost its kern.
+    private func applyRowEdges(in storage: NSTextStorage) {
+        guard let container = textView?.textContainer else { return }
+        let width = container.size.width - 2 * container.lineFragmentPadding
+        for row in model.subpageRows where row.lineRange.count >= 2 && row.lineRange.upperBound <= storage.length {
+            // Less what the collapsed characters still measure, so the end lands on the edge.
+            let line = NSMutableAttributedString(attributedString: storage.attributedSubstring(from: NSRange(row.lineRange)))
+            line.removeAttribute(.kern, range: NSRange(location: 0, length: line.length))
+            let measured = CTLineGetTypographicBounds(CTLineCreateWithAttributedString(line), nil, nil, nil)
+            let kern = max(width - measured, 0)
+            let last = row.lineRange.upperBound - 2
+            let current = (storage.attribute(.kern, at: last, effectiveRange: nil) as? NSNumber)?.doubleValue ?? 0
+            if abs(current - kern) > 0.01 { storage.addAttribute(.kern, value: kern, range: NSRange(location: last, length: 1)) }
+        }
+    }
+
     /// List lines indented by level, with wrapped lines lined up under the text rather than the
     /// marker (`ListLayout`). Only the lines a restyle touched: `setAttributes` cleared
     /// theirs, and the rest keep what they had.
@@ -740,6 +763,7 @@ final class NotesEditorCoordinator: NSObject, NSTextViewDelegate, NSTextLayoutMa
         }
         applyListIndents(in: changed, storage: storage)
         applyTableLineHeights(tables, in: storage)
+        applyRowEdges(in: storage)
         storage.endEditing()
         for range in redraw { invalidateLayout(range) }
         // Their zones move with any change above them, and go when the tables do.
