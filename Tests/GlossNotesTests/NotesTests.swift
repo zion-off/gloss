@@ -212,5 +212,23 @@ struct LinkGestureTests {
         }
         #expect(SubpageRows.row(covering: 4..<20, in: []) == nil)
     }
-}
 
+    @Test("a caret inside a row's hidden markdown crosses the row from an end, or goes to the nearer end")
+    func caretInRow() {
+        let id = PageID(GlossID(high: 1, low: 1))
+        let rows = [SubpageRow(lineRange: 4..<19, pageID: id, title: "t", isTrashed: false),
+                    SubpageRow(lineRange: 20..<35, pageID: id, title: "u", isTrashed: false)]
+        // → from the row's start and ← from its end step over it, rather than back where they came from.
+        #expect(SubpageRows.caret(5, from: 4, in: rows) == 19)
+        #expect(SubpageRows.caret(18, from: 19, in: rows) == 4)
+        #expect(SubpageRows.caret(21, from: 20, in: rows) == 35)
+        // From elsewhere (↑ or ↓, a click), the nearer end.
+        for (location, previous, expected) in [(6, 0, 4), (17, 0, 19), (25, 10, 20), (30, nil, 35)] as [(Int, Int?, Int)] {
+            #expect(SubpageRows.caret(location, from: previous, in: rows) == expected, "\(location) from \(String(describing: previous))")
+        }
+        // The line's ends and the text outside rows are left alone.
+        for location in [0, 4, 19, 20, 35, 40] {
+            #expect(SubpageRows.caret(location, from: 5, in: rows) == nil, "\(location)")
+        }
+    }
+}
