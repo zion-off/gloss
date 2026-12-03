@@ -29,6 +29,9 @@ import GlossNotes
     /// A subpage row's height, Notion-like: a body line with room around the icon (30 pt at 16).
     var rowHeight: CGFloat { (bodySize * 30 / 16).rounded() }
 
+    /// Text that is kept but takes no room: no glyph to speak of, and no width.
+    static let collapsedFont = NSFont.systemFont(ofSize: 0.1)
+
     /// Notion's type scale, relative to the body (16 pt by default): headings at 30, 24 and 20,
     /// code a little smaller than the text around it. The system's own text styles (13 pt body)
     /// read small for writing in.
@@ -98,13 +101,20 @@ import GlossNotes
             attributes[.paragraphStyle] = paragraph
         }
         if style.block == .row {
-            // A subpage row's line: always one row tall, never wrapped by its hidden markdown, so
-            // the row drawn over it and the line after it sit where the layout says.
+            // A subpage row's line: one row tall, never wrapped. The row is a block, and a caret
+            // only ever sits at its edges (`SubpageRows.caret`), so the hidden markdown takes no
+            // room (a caret at the line's start is at the row's left edge) and the coordinator
+            // pushes the line's end out to the right edge (`applyRowEdges`). A body line padded out
+            // to the row's height, not a row-tall line: the caret is as tall as its line, and on a
+            // row-tall one it was a size bigger than everywhere else.
             let paragraph = NSMutableParagraphStyle()
-            paragraph.minimumLineHeight = rowHeight
-            paragraph.maximumLineHeight = rowHeight
+            applyLineHeight(.body, to: paragraph)
+            let padding = max(rowHeight - paragraph.minimumLineHeight, 0) / 2
+            paragraph.paragraphSpacingBefore = padding.rounded(.down)
+            paragraph.paragraphSpacing = padding.rounded(.up)
             paragraph.lineBreakMode = .byClipping
             attributes[.paragraphStyle] = paragraph
+            attributes[.font] = Self.collapsedFont
         }
         if style.block == .table {
             // A drawn table's line: never wrapped by its hidden markdown; the coordinator gives
@@ -118,7 +128,7 @@ import GlossNotes
             // No glyph and no width, yet still characters: the caret and selection keep working,
             // and the cursor touching the element swaps this for the revealed style.
             attributes[.foregroundColor] = NSColor.clear
-            attributes[.font] = NSFont.systemFont(ofSize: 0.1)
+            attributes[.font] = Self.collapsedFont
         }
         return attributes
     }

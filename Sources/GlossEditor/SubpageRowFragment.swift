@@ -11,11 +11,13 @@ final class SubpageRowFragment: NSTextLayoutFragment {
     /// to this rect, in the fragment's own coordinates.
     override var renderingSurfaceBounds: CGRect {
         let row = rowRect
-        return CGRect(x: 0, y: 0, width: row.width, height: max(layoutFragmentFrame.height, row.maxY))
+        let top = min(0, row.minY)
+        return CGRect(x: 0, y: top, width: row.width, height: max(layoutFragmentFrame.height, row.maxY) - top)
     }
 
-    /// Where the row is, in the fragment's own coordinates: the paragraph's first line, as wide as
-    /// the text container. Not the whole fragment: when the row is the last paragraph and
+    /// Where the row is, in the fragment's own coordinates: as wide as the text container, and
+    /// `rowHeight` tall, centred on the paragraph's first line (a body line, padded out to the
+    /// row by paragraph spacing). Not the whole fragment: when the row is the last paragraph and
     /// the text ends with its newline, TextKit 2 puts the empty last line (the extra line fragment)
     /// in this same fragment, and a row centred on both lines slid down over the new line, and
     /// answered clicks there.
@@ -24,7 +26,8 @@ final class SubpageRowFragment: NSTextLayoutFragment {
         guard let line = textLineFragments.first?.typographicBounds else {
             return CGRect(x: 0, y: 0, width: width, height: layoutFragmentFrame.height)
         }
-        return CGRect(x: 0, y: line.minY, width: width, height: line.height)
+        let height = max(rowHeight, line.height)
+        return CGRect(x: 0, y: line.midY - height / 2, width: width, height: height)
     }
 
     var row: SubpageRow?
@@ -32,6 +35,8 @@ final class SubpageRowFragment: NSTextLayoutFragment {
     var appearance: NSAppearance?
     /// The notes' body font (the editor theme's), so the title matches the text around it.
     var font: NSFont = NSFont.preferredFont(forTextStyle: .body)
+    /// The row's height (the editor theme's), whatever the line under it measures.
+    var rowHeight: CGFloat = 30
 
     /// The row's title as drawn (live, not the label in the text).
     static func titleAttributes(font: NSFont, trashed: Bool) -> [NSAttributedString.Key: Any] {
@@ -87,7 +92,10 @@ final class SubpageRowFragment: NSTextLayoutFragment {
         if row.isTrashed == false {
             let chevron = NSAttributedString(string: "›", attributes: Self.titleAttributes(font: font, trashed: false))
             let size = chevron.size()
-            chevron.draw(at: CGPoint(x: bounds.maxX - size.width - 6, y: bounds.midY - size.height / 2))
+            // 6 pt in from where the text ends, not the container's edge: a caret at the row's end
+            // sits at the text's right edge (`applyRowEdges`), and landed on the chevron.
+            let padding = textLayoutManager?.textContainer?.lineFragmentPadding ?? 5
+            chevron.draw(at: CGPoint(x: bounds.maxX - padding - 6 - size.width, y: bounds.midY - size.height / 2))
         }
     }
 }
