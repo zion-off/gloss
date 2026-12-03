@@ -26,8 +26,8 @@ import GlossNotes
     /// How far a quote's lines sit in.
     static let quoteIndent: CGFloat = 18
 
-    /// A subpage row's height, Notion-like: a body line with room around the icon (30 pt at 16).
-    var rowHeight: CGFloat { (bodySize * 30 / 16).rounded() }
+    /// A subpage row's height, Notion-like: a body line with room above and below it (36 pt at 16).
+    var rowHeight: CGFloat { (bodySize * 36 / 16).rounded() }
 
     /// Text that is kept but takes no room: no glyph to speak of, and no width.
     static let collapsedFont = NSFont.systemFont(ofSize: 0.1)
@@ -109,9 +109,13 @@ import GlossNotes
             // row-tall one it was a size bigger than everywhere else.
             let paragraph = NSMutableParagraphStyle()
             applyLineHeight(.body, to: paragraph)
+            // A little more of the padding above than below: a text line's leading sits above its
+            // letters, so the line before a row ends low in its box and the line after starts low in
+            // its own, and a row centred between them looked closer to the line above.
             let padding = max(rowHeight - paragraph.minimumLineHeight, 0) / 2
-            paragraph.paragraphSpacingBefore = padding.rounded(.down)
-            paragraph.paragraphSpacing = padding.rounded(.up)
+            let lowered = min((bodySize / 8).rounded(), padding.rounded(.down))
+            paragraph.paragraphSpacingBefore = padding.rounded(.down) + lowered
+            paragraph.paragraphSpacing = padding.rounded(.up) - lowered
             paragraph.lineBreakMode = .byClipping
             attributes[.paragraphStyle] = paragraph
             attributes[.font] = Self.collapsedFont

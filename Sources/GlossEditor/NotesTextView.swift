@@ -97,7 +97,7 @@ final class NotesTextView: NSTextView {
         guard let fragment = manager.textLayoutFragment(for: inContainer) as? SubpageRowFragment,
               let row = fragment.row else { return nil }
         let frame = fragment.layoutFragmentFrame
-        let local = fragment.rowRect
+        let local = fragment.blockRect
         let rect = NSRect(x: origin.x + frame.minX + local.minX, y: origin.y + frame.minY + local.minY,
                           width: local.width, height: local.height)
         return rect.contains(point) ? (row, rect) : nil
