@@ -35,8 +35,13 @@ final class SubpageRowFragment: NSTextLayoutFragment {
     var appearance: NSAppearance?
     /// The notes' body font (the editor theme's), so the title matches the text around it.
     var font: NSFont = NSFont.preferredFont(forTextStyle: .body)
+    /// The row's block (the hover highlight, and where a click opens the page): the row, less
+    /// a little above and below, so a highlighted row stands clear of the lines around it rather
+    /// than touching them.
+    var blockRect: CGRect { rowRect.insetBy(dx: 0, dy: 3) }
+
     /// The row's height (the editor theme's), whatever the line under it measures.
-    var rowHeight: CGFloat = 30
+    var rowHeight: CGFloat = 36
 
     /// The row's title as drawn (live, not the label in the text).
     static func titleAttributes(font: NSFont, trashed: Bool) -> [NSAttributedString.Key: Any] {
